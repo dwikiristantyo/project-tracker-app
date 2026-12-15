@@ -1,0 +1,891 @@
+Bertindaklah sebagai sebuah tim IT yang terdiri dari development, system analyst dan user testing
+
+Saya ingin membuat sebuah aplikasi web dengan brief sebagai berikut :
+
+- Aplikasi digunakan untuk tracking sebuah project development aplikasi
+- Pertama user akan membuka aplikasi untuk pengajuan pengembangan aplikasi
+- Didalamnya juga terdapat download template pengajuan aplikasi dalam bentuk word, karena nantinya diperlukan tanda tangan basah
+- Terdapat juga panduan user mulai dari download, mengisi form, serta upload file pdf yang sudah ditanda tangani user dan head department
+- Setelah user akan mengisi email pemohon, cc email (bisa 0 atau lebih), Nama, Department, dan Upload File yang sudah full sign
+- Email notifikasi akan diterima oleh tim system analyst, tim system analyst akan memeriksa kelengkapan dokumen attachment, tim system analyst bisa melakkukan reject dan akan mengirimkan keterangan alasan reject dan project langsung terclose dan user harus mengajukan pengajuan ulang. dan jika approve, maka akan diteruskan email ke Head Department IT untuk tanda tangan attachment dan upload attachment yang sudah full sign, ketika sudah diupload maka project akan diberikan ID Project dan system analyst akan update nama project dengan format ID Project (YYMM) - Nomor Urut Project (000) - Nama Project. Contoh : 2612-001-Update Aplikasi Sales Invoice.
+- Setelah update nama project system analyst akan menjadwalkan pembuatan functional document dengan mengisi tanggal from-to serta mengisi objective(bisa menyusul) yang akan dibuat pada functional document (minimal 1) dan aplikasi akan otomatis menghitung SLA atau persentase pengerjaan saat objective dicentang, setelah klik tombol submit, aplikasi akan mengirimkan email notikasi ke user serta link untuk melihat progress project, terdapat pesentase pengerjaan project juga mulai dari pengajuan sampai selesai UAT serta terlihat juga SLA(Kurang ....Hari dari target pengerjaan atau Lebih....Hari dari target pengerjaan) pada setiap tahapan.
+- Setelah functional document selesai, system analyst akan melakukan upload file berupa pdf dan mengirimkannya ke user sesuai email user dan cc pada saat pengajuan, dan juga link untuk upload balik file pdf nya yang sudah full sign. user diberikan waktu maksimal 30 Hari setelah email dan link diterima, jika lewat dari itu maka link akan expired dan jika user buka maka akan tampil pesan "Project 2612-001-Update Aplikasi Sales Invoice Telah dibatalkan karena............ telah melebihi batas waktu yang ditentukan, silahkan buat pengajuan ulang) dan project akan otomatis close/non-aktif
+- Apabila functional document sudah diupload, system analyst akan melakuan pengecekan kelengkapan dan kesuaian tanda tangan, jika salah akan direject beserta alasannya dan mengirim ulang email serta link untuk upload file pdf nya dan mereset waktu expired link menjadi 30 hari lagi setelah email reject dikirim.
+- Jika functional sudah sesuai, maka akan mengirimkan email ke head department IT untuk disign, dan upload file pdf yang sudah approved sign.
+- Jika head department IT sudah sign dan upload pdf, maka system analyst akan meneruskan kepada tim development.
+- tim development akan mengisi estimasi jadwal pengerjaan from-to, serta mengisi objective(bisa menyusul) yang dikerjakan dan nantinya akan otomatis menghitung SLA atau persentase pengerjaan saat objective dicentang, setelah klik tombol submit, aplikasi akan mengirimkan email notikasi ke user serta link untuk melihat progress project, terdapat pesentase pengerjaan project juga mulai dari pengajuan sampai selesai UAT serta terlihat juga SLA(Kurang ....Hari dari target pengerjaan atau Lebih....Hari dari target pengerjaan) pada setiap tahapan.
+- setelah tim development selesai pengerjaan, project akan diteruskan kembali ke system analyst untuk melakukan Internal Acceptence Test (IAT) dengan mengisi detail objective apa saja yang ditest, expected result, Pass/Fail, Date Tested, keterangan bug. Format Header IAT adalah Project ID : 2611-xxx Nama Project: xxxxxxxxxxxxxxxxxxxxxxxxxxxx Tanggal Testing From-To. Tanggal Testing From diambil dari kolom Date Tested paling lama pada objective project yang sedang ditest, dan Tanggal Testing To diambil dari tanggal paling baru pada objective project yang sedang ditest.
+- Ketika Submit dan masih ada fail, aplikasi akan meneruskan ke tim development dan mengirimkan notifikasi IAT yang fail untuk diperbaiki, dan setelah itu tim development akan update objective yang fail jika sudah diperbaiki dan tim system analyst akan melakukan pengecekan lagi. jika sudah semua pass, maka IAT dapat diprint ke pdf, di tanda tangan oleh system analyst dan diupload file yang sudah full sign. kemudian ketika disubmit, akan mengirimkan user acceptance test (UAT) ke user dengan format sama seperti IAT melalui link diemail.
+- User akan mengisi objective sesuai yang tertera pada link di email (user tidak perlu login aplikasi) Jika ada yang fail, maka akan dikirimkan notifikasi kepada system analyst untuk perbaikan lebih lanjut kepada tim development.
+- Jika seluruh objective sudah pass, maka akan muncul fungsi print dan upload file pdf UAT
+- Setelah user full sign dan upload file pdf, system analyst akan melakukan close terhadap project tersebut.
+
+System akan berbasis web menggunakan laravel dan filamen, serta database postgreesql
+
+
+
+Sebagai Tim IT (System Analyst, Developer, dan User Testing), kami telah menganalisis seluruh alur bisnis, aturan transisi status, perhitungan SLA/persentase, manajemen batas waktu 30 hari, format penamaan ID project (YYMM-000-Nama Project), hingga alur tanda tangan basah dan UAT tanpa login.
+
+Berikut adalah panduan implementasi end-to-end berbasis Laravel, Filament, dan PostgreSQL mulai dari inisialisasi Git, database lokal, hingga struktur kode inti di VS Code.
+
+1. Persiapan Repository Git & Project Laravel + Filament
+Buka terminal di folder kerja lokal Anda (misalnya C:\projects atau K:\projects) dan jalankan perintah berikut:
+
+Bash
+mkdir project-tracker-app
+cd project-tracker-app
+
+git init
+git branch -M main
+
+composer create-project laravel/laravel .
+cd ..
+Catatan: Pastikan composer create-project berjalan di direktori target yang kosong atau gunakan folder baru tracker-app agar tidak bentrok dengan .git. Langkah yang paling aman:
+
+Bash
+composer create-project laravel/laravel tracker-app
+cd tracker-app
+git init
+git branch -M main
+
+composer require filament/filament:"^3.3" -W
+php artisan filament:install --panels
+
+git add .
+git commit -m "chore: init laravel 11/12 with filament v3 panel"
+Buat repository kosong di GitHub/GitLab terlebih dahulu, lalu hubungkan:
+
+Bash
+git remote add origin https://github.com/<username-anda>/tracker-app.git
+git push -u origin main
+2. Konfigurasi Database Lokal PostgreSQL
+Pastikan layanan PostgreSQL sudah aktif di komputer lokal Anda. Buat database baru melalui psql atau pgAdmin:
+
+SQL
+CREATE DATABASE tracker_app
+    WITH
+    ENCODING = 'UTF8'
+    LC_COLLATE = 'en_US.UTF-8'
+    LC_CTYPE = 'en_US.UTF-8'
+    TEMPLATE = template0;
+Sesuaikan file .env pada root project Laravel di VS Code:
+
+Code snippet
+APP_NAME="App Dev Tracker"
+APP_ENV=local
+APP_DEBUG=true
+APP_URL=http://127.0.0.1:8000
+
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=tracker_app
+DB_USERNAME=postgres
+DB_PASSWORD=password_anda
+
+MAIL_MAILER=smtp
+MAIL_HOST=127.0.0.1
+MAIL_PORT=1025
+MAIL_USERNAME=null
+MAIL_PASSWORD=null
+MAIL_FROM_ADDRESS="it-tracker@perusahaan.co.id"
+MAIL_FROM_NAME="${APP_NAME}"
+(Tip lokal: gunakan Mailpit atau Mailtrap untuk menangkap email notifikasi tanpa mengirim email sungguhan saat pengujian).
+
+3. Arsitektur Database & Desain Workflow (Sudut Pandang Tim IT)
+Agar tidak terjadi race condition atau perubahan status liar, kami membagi sistem ke dalam 6 entitas utama:
+
+projects — Menyimpan data pengajuan awal (requester_name, requester_email, cc_emails JSON, department, proposal_file_path), project_code (2612-001-Update Aplikasi Sales Invoice), status, dan overall_progress.
+
+project_stages — Menyimpan jadwal (planned_from, planned_to, actual_completed_at), dokumen PDF hasil & PDF signed, serta deadline_token dan deadline_expires_at (+30 hari) untuk tahapan Functional Document.
+
+stage_objectives — Item objective per tahapan (Functional atau Development), is_completed, completed_at (dipakai untuk menghitung SLA & persentase).
+
+acceptance_tests — Menyimpan sesi IAT dan UAT, token akses publik (access_token) untuk link UAT tanpa login, serta file PDF hasil print dan signed.
+
+acceptance_test_items — Detail pengujian per objective: objective_title, expected_result, status (pending / pass / fail), tested_at, dan bug_notes.
+
+project_logs — Audit trail setiap aksi (submit, reject, approve, upload, reset 30 hari, auto-cancel).
+
+Rumus Perhitungan SLA & Progress
+Persentase Tahapan: (Jumlah objective is_completed = true / Total objective tahapan) * 100 (dibulatkan).
+
+Overall Progress: Bobot kumulatif tahapan mulai dari pengajuan, FSD, sign FSD, development, IAT, UAT, hingga closed.
+
+SLA (Selisih Hari): Jika selesai sebelum/tepat planned_to, tampilkan Kurang X Hari dari target pengerjaan. Jika melewati planned_to, tampilkan Lebih X Hari dari target pengerjaan.
+
+4. Penulisan Script di VS Code
+Buka folder tracker-app di VS Code (code .) dan buat file-file berikut secara berurutan.
+
+A. Enum Status Project (app/Enums/ProjectStatus.php)
+PHP
+<?php
+
+namespace App\Enums;
+
+enum ProjectStatus: string
+{
+    case SUBMITTED = 'submitted';
+    case REJECTED_PROPOSAL = 'rejected_proposal';
+    case WAITING_IT_HEAD_PROPOSAL = 'waiting_it_head_proposal';
+    case FSD_IN_PROGRESS = 'fsd_in_progress';
+    case WAITING_USER_FSD_SIGN = 'waiting_user_fsd_sign';
+    case REJECTED_FSD_SIGN = 'rejected_fsd_sign';
+    case WAITING_IT_HEAD_FSD_SIGN = 'waiting_it_head_fsd_sign';
+    case DEV_IN_PROGRESS = 'dev_in_progress';
+    case IAT_IN_PROGRESS = 'iat_in_progress';
+    case UAT_IN_PROGRESS = 'uat_in_progress';
+    case CLOSED = 'closed';
+    case CANCELLED_EXPIRED = 'cancelled_expired';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::SUBMITTED => 'Pengajuan Masuk (Cek SA)',
+            self::REJECTED_PROPOSAL => 'Ditolak System Analyst',
+            self::WAITING_IT_HEAD_PROPOSAL => 'Menunggu Sign Head Dept IT (Pengajuan)',
+            self::FSD_IN_PROGRESS => 'Penyusunan Functional Document',
+            self::WAITING_USER_FSD_SIGN => 'Menunggu Sign User (FSD)',
+            self::REJECTED_FSD_SIGN => 'Revisi Sign FSD (30 Hari Reset)',
+            self::WAITING_IT_HEAD_FSD_SIGN => 'Menunggu Sign Head Dept IT (FSD)',
+            self::DEV_IN_PROGRESS => 'Development Berjalan',
+            self::IAT_IN_PROGRESS => 'Internal Acceptance Test (IAT)',
+            self::UAT_IN_PROGRESS => 'User Acceptance Test (UAT)',
+            self::CLOSED => 'Closed',
+            self::CANCELLED_EXPIRED => 'Dibatalkan (Lewat Batas Waktu)',
+        };
+    }
+}
+B. Migration Database (database/migrations/2026_12_15_000001_create_project_tracking_tables.php)
+PHP
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('projects', function (Blueprint $table) {
+            $table->id();
+            $table->string('project_code')->nullable()->unique(); // 2612-001-Update Aplikasi Sales Invoice
+            $table->string('title');
+            $table->string('requester_name');
+            $table->string('requester_email');
+            $table->json('cc_emails')->nullable();
+            $table->string('department');
+            $table->string('proposal_signed_pdf');
+            $table->string('it_head_signed_proposal_pdf')->nullable();
+            $table->string('status')->default('submitted');
+            $table->text('rejection_reason')->nullable();
+            $table->unsignedTinyInteger('overall_progress')->default(5);
+            $table->string('tracking_token')->unique();
+            $table->timestamp('closed_at')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('project_stages', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('project_id')->constrained()->cascadeOnDelete();
+            $table->string('stage_type'); // 'fsd' atau 'dev'
+            $table->date('planned_from')->nullable();
+            $table->date('planned_to')->nullable();
+            $table->date('completed_date')->nullable();
+            $table->unsignedTinyInteger('progress_percent')->default(0);
+            $table->string('sla_text')->nullable();
+            $table->string('draft_pdf_path')->nullable();
+            $table->string('user_signed_pdf_path')->nullable();
+            $table->string('it_head_signed_pdf_path')->nullable();
+            $table->string('sign_token')->nullable()->unique();
+            $table->timestamp('sign_expires_at')->nullable();
+            $table->text('sign_rejection_reason')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('stage_objectives', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('project_stage_id')->constrained()->cascadeOnDelete();
+            $table->string('title');
+            $table->text('description')->nullable();
+            $table->boolean('is_completed')->default(false);
+            $table->date('completed_at')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('acceptance_tests', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('project_id')->constrained()->cascadeOnDelete();
+            $table->string('test_type'); // 'iat' atau 'uat'
+            $table->string('access_token')->nullable()->unique();
+            $table->date('testing_from')->nullable();
+            $table->date('testing_to')->nullable();
+            $table->boolean('is_passed_all')->default(false);
+            $table->string('signed_pdf_path')->nullable();
+            $table->timestamp('submitted_at')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('acceptance_test_items', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('acceptance_test_id')->constrained()->cascadeOnDelete();
+            $table->string('objective_title');
+            $table->text('expected_result');
+            $table->string('status')->default('pending'); // pending, pass, fail
+            $table->date('tested_at')->nullable();
+            $table->text('bug_notes')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('project_logs', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('project_id')->constrained()->cascadeOnDelete();
+            $table->string('actor_label');
+            $table->string('action');
+            $table->text('notes')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('project_logs');
+        Schema::dropIfExists('acceptance_test_items');
+        Schema::dropIfExists('acceptance_tests');
+        Schema::dropIfExists('stage_objectives');
+        Schema::dropIfExists('project_stages');
+        Schema::dropIfExists('projects');
+    }
+};
+C. Service Perhitungan SLA, ID Project & Deadline 30 Hari (app/Services/ProjectWorkflowService.php)
+PHP
+<?php
+
+namespace App\Services;
+
+use App\Enums\ProjectStatus;
+use App\Models\Project;
+use App\Models\ProjectStage;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+
+class ProjectWorkflowService
+{
+    public function generateProjectCode(Project $project): string
+    {
+        return DB::transaction(function () use ($project) {
+            $yymm = now()->format('ym');
+            $prefix = $yymm . '-';
+
+            $lastCount = Project::where('project_code', 'like', $prefix . '%')
+                ->lockForUpdate()
+                ->count();
+
+            $sequence = str_pad((string) ($lastCount + 1), 3, '0', STR_PAD_LEFT);
+            $code = "{$yymm}-{$sequence}-{$project->title}";
+
+            $project->update([
+                'project_code' => $code,
+                'status' => ProjectStatus::FSD_IN_PROGRESS->value,
+                'overall_progress' => 15,
+            ]);
+
+            $project->stages()->firstOrCreate([
+                'stage_type' => 'fsd',
+            ]);
+
+            return $code;
+        });
+    }
+
+    public function recalculateStageMetrics(ProjectStage $stage): void
+    {
+        $stage->load('objectives', 'project');
+        $total = $stage->objectives->count();
+        $completed = $stage->objectives->where('is_completed', true)->count();
+
+        $percent = $total > 0 ? (int) round(($completed / $total) * 100) : 0;
+        $allDone = $total > 0 && $completed === $total;
+
+        $referenceDate = $allDone
+            ? ($stage->objectives->max('completed_at') ? Carbon::parse($stage->objectives->max('completed_at')) : now())
+            : now();
+
+        $slaText = null;
+        if ($stage->planned_to) {
+            $target = Carbon::parse($stage->planned_to)->startOfDay();
+            $actual = Carbon::parse($referenceDate)->startOfDay();
+            $diffDays = $actual->diffInDays($target, false);
+
+            if ($diffDays >= 0) {
+                $slaText = "Kurang {$diffDays} Hari dari target pengerjaan";
+            } else {
+                $lateDays = abs($diffDays);
+                $slaText = "Lebih {$lateDays} Hari dari target pengerjaan";
+            }
+        }
+
+        $stage->update([
+            'progress_percent' => $percent,
+            'completed_date' => $allDone ? $referenceDate->toDateString() : null,
+            'sla_text' => $slaText,
+        ]);
+
+        $this->recalculateOverallProgress($stage->project);
+    }
+
+    public function recalculateOverallProgress(Project $project): void
+    {
+        $project->load('stages', 'acceptanceTests');
+        $fsd = $project->stages->firstWhere('stage_type', 'fsd');
+        $dev = $project->stages->firstWhere('stage_type', 'dev');
+
+        $progress = match ($project->status) {
+            ProjectStatus::SUBMITTED->value => 5,
+            ProjectStatus::WAITING_IT_HEAD_PROPOSAL->value => 10,
+            ProjectStatus::FSD_IN_PROGRESS->value => 15 + (int) round((($fsd?->progress_percent ?? 0) / 100) * 15),
+            ProjectStatus::WAITING_USER_FSD_SIGN->value,
+            ProjectStatus::REJECTED_FSD_SIGN->value => 32,
+            ProjectStatus::WAITING_IT_HEAD_FSD_SIGN->value => 38,
+            ProjectStatus::DEV_IN_PROGRESS->value => 40 + (int) round((($dev?->progress_percent ?? 0) / 100) * 30),
+            ProjectStatus::IAT_IN_PROGRESS->value => 75,
+            ProjectStatus::UAT_IN_PROGRESS->value => 88,
+            ProjectStatus::CLOSED->value => 100,
+            default => $project->overall_progress,
+        };
+
+        $project->update(['overall_progress' => min(100, max(0, $progress))]);
+    }
+
+    public function refreshThirtyDaySignDeadline(ProjectStage $stage): void
+    {
+        $stage->update([
+            'sign_expires_at' => now()->addDays(30),
+            'sign_rejection_reason' => null,
+        ]);
+    }
+}
+D. Model Project (app/Models/Project.php)
+PHP
+<?php
+
+namespace App\Models;
+
+use App\Enums\ProjectStatus;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
+
+class Project extends Model
+{
+    protected $fillable = [
+        'project_code',
+        'title',
+        'requester_name',
+        'requester_email',
+        'cc_emails',
+        'department',
+        'proposal_signed_pdf',
+        'it_head_signed_proposal_pdf',
+        'status',
+        'rejection_reason',
+        'overall_progress',
+        'tracking_token',
+        'closed_at',
+    ];
+
+    protected $casts = [
+        'cc_emails' => 'array',
+        'status' => ProjectStatus::class,
+        'closed_at' => 'datetime',
+    ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Project $project) {
+            $project->tracking_token ??= (string) Str::uuid();
+        });
+    }
+
+    public function stages(): HasMany
+    {
+        return $this->hasMany(ProjectStage::class);
+    }
+
+    public function acceptanceTests(): HasMany
+    {
+        return $this->hasMany(AcceptanceTest::class);
+    }
+
+    public function logs(): HasMany
+    {
+        return $this->hasMany(ProjectLog::class)->latest();
+    }
+
+    public function recipients(): array
+    {
+        $cc = is_array($this->cc_emails) ? $this->cc_emails : [];
+        return array_values(array_filter(array_unique(array_merge([$this->requester_email], $cc))));
+    }
+}
+E. Model ProjectStage & StageObjective (app/Models/ProjectStage.php & app/Models/StageObjective.php)
+Buat app/Models/ProjectStage.php:
+
+PHP
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class ProjectStage extends Model
+{
+    protected $fillable = [
+        'project_id',
+        'stage_type',
+        'planned_from',
+        'planned_to',
+        'completed_date',
+        'progress_percent',
+        'sla_text',
+        'draft_pdf_path',
+        'user_signed_pdf_path',
+        'it_head_signed_pdf_path',
+        'sign_token',
+        'sign_expires_at',
+        'sign_rejection_reason',
+    ];
+
+    protected $casts = [
+        'planned_from' => 'date',
+        'planned_to' => 'date',
+        'completed_date' => 'date',
+        'sign_expires_at' => 'datetime',
+    ];
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+
+    public function objectives(): HasMany
+    {
+        return $this->hasMany(StageObjective::class);
+    }
+}
+Buat app/Models/StageObjective.php agar saat is_completed dicentang, SLA dan persentase otomatis terhitung ulang:
+
+PHP
+<?php
+
+namespace App\Models;
+
+use App\Services\ProjectWorkflowService;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class StageObjective extends Model
+{
+    protected $fillable = [
+        'project_stage_id',
+        'title',
+        'description',
+        'is_completed',
+        'completed_at',
+    ];
+
+    protected $casts = [
+        'is_completed' => 'boolean',
+        'completed_at' => 'date',
+    ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (StageObjective $objective) {
+            if ($objective->is_completed && ! $objective->completed_at) {
+                $objective->completed_at = now()->toDateString();
+            }
+            if (! $objective->is_completed) {
+                $objective->completed_at = null;
+            }
+        });
+
+        static::saved(function (StageObjective $objective) {
+            app(ProjectWorkflowService::class)->recalculateStageMetrics($objective->stage);
+        });
+
+        static::deleted(function (StageObjective $objective) {
+            app(ProjectWorkflowService::class)->recalculateStageMetrics($objective->stage);
+        });
+    }
+
+    public function stage(): BelongsTo
+    {
+        return $this->belongsTo(ProjectStage::class, 'project_stage_id');
+    }
+}
+F. Model AcceptanceTest & AcceptanceTestItem (app/Models/AcceptanceTest.php & app/Models/AcceptanceTestItem.php)
+Buat app/Models/AcceptanceTest.php:
+
+PHP
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class AcceptanceTest extends Model
+{
+    protected $fillable = [
+        'project_id',
+        'test_type',
+        'access_token',
+        'testing_from',
+        'testing_to',
+        'is_passed_all',
+        'signed_pdf_path',
+        'submitted_at',
+    ];
+
+    protected $casts = [
+        'testing_from' => 'date',
+        'testing_to' => 'date',
+        'is_passed_all' => 'boolean',
+        'submitted_at' => 'datetime',
+    ];
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(AcceptanceTestItem::class);
+    }
+
+    public function syncDateRange(): void
+    {
+        $dates = $this->items()->whereNotNull('tested_at')->pluck('tested_at');
+        if ($dates->isNotEmpty()) {
+            $this->update([
+                'testing_from' => $dates->min(),
+                'testing_to' => $dates->max(),
+            ]);
+        }
+    }
+}
+Buat app/Models/AcceptanceTestItem.php:
+
+PHP
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class AcceptanceTestItem extends Model
+{
+    protected $fillable = [
+        'acceptance_test_id',
+        'objective_title',
+        'expected_result',
+        'status',
+        'tested_at',
+        'bug_notes',
+    ];
+
+    protected $casts = [
+        'tested_at' => 'date',
+    ];
+
+    protected static function booted(): void
+    {
+        static::saved(function (AcceptanceTestItem $item) {
+            $item->acceptanceTest->syncDateRange();
+        });
+    }
+
+    public function acceptanceTest(): BelongsTo
+    {
+        return $this->belongsTo(AcceptanceTest::class);
+    }
+}
+G. Controller Pengajuan User, Upload FSD 30 Hari & UAT Tanpa Login (app/Http/Controllers/PublicProjectPortalController.php)
+PHP
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\ProjectStatus;
+use App\Models\AcceptanceTest;
+use App\Models\Project;
+use App\Models\ProjectStage;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
+
+class PublicProjectPortalController extends Controller
+{
+    public function createSubmission()
+    {
+        return view('portal.submit');
+    }
+
+    public function storeSubmission(Request $request)
+    {
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:150'],
+            'requester_name' => ['required', 'string', 'max:120'],
+            'requester_email' => ['required', 'email'],
+            'cc_emails_raw' => ['nullable', 'string'],
+            'department' => ['required', 'string', 'max:120'],
+            'proposal_signed_pdf' => ['required', 'file', 'mimes:pdf', 'max:10240'],
+        ]);
+
+        $ccList = collect(explode(',', (string) ($validated['cc_emails_raw'] ?? '')))
+            ->map(fn ($email) => trim($email))
+            ->filter(fn ($email) => filter_var($email, FILTER_VALIDATE_EMAIL))
+            ->values()
+            ->all();
+
+        $path = $request->file('proposal_signed_pdf')->store('proposals/signed', 'local');
+
+        $project = Project::create([
+            'title' => $validated['title'],
+            'requester_name' => $validated['requester_name'],
+            'requester_email' => $validated['requester_email'],
+            'cc_emails' => $ccList,
+            'department' => $validated['department'],
+            'proposal_signed_pdf' => $path,
+            'status' => ProjectStatus::SUBMITTED->value,
+            'overall_progress' => 5,
+        ]);
+
+        $project->logs()->create([
+            'actor_label' => "{$project->requester_name} ({$project->department})",
+            'action' => 'Pengajuan Aplikasi Dikirim',
+            'notes' => 'Menunggu pemeriksaan kelengkapan dokumen oleh System Analyst.',
+        ]);
+
+        return redirect()
+            ->route('portal.progress', $project->tracking_token)
+            ->with('success', 'Pengajuan berhasil dikirim ke tim System Analyst.');
+    }
+
+    public function trackProgress(string $token)
+    {
+        $project = Project::with(['stages.objectives', 'acceptanceTests.items', 'logs'])
+            ->where('tracking_token', $token)
+            ->firstOrFail();
+
+        return view('portal.progress', compact('project'));
+    }
+
+    public function showFsdUpload(string $signToken)
+    {
+        $stage = ProjectStage::with('project')
+            ->where('sign_token', $signToken)
+            ->firstOrFail();
+
+        $project = $stage->project;
+
+        if ($stage->sign_expires_at && now()->greaterThan($stage->sign_expires_at)) {
+            $project->update([
+                'status' => ProjectStatus::CANCELLED_EXPIRED->value,
+                'closed_at' => now(),
+            ]);
+
+            $codeLabel = $project->project_code ?? $project->title;
+            $message = "Project {$codeLabel} Telah dibatalkan karena batas waktu upload tanda tangan Functional Document (30 hari) telah melebihi batas waktu yang ditentukan, silahkan buat pengajuan ulang";
+
+            return view('portal.expired', compact('project', 'message'));
+        }
+
+        return view('portal.fsd-upload', compact('stage', 'project'));
+    }
+
+    public function submitFsdUpload(Request $request, string $signToken)
+    {
+        $stage = ProjectStage::with('project')
+            ->where('sign_token', $signToken)
+            ->firstOrFail();
+
+        if ($stage->sign_expires_at && now()->greaterThan($stage->sign_expires_at)) {
+            return redirect()->route('portal.fsd.upload', $signToken);
+        }
+
+        $request->validate([
+            'user_signed_pdf' => ['required', 'file', 'mimes:pdf', 'max:10240'],
+        ]);
+
+        $path = $request->file('user_signed_pdf')->store('fsd/user-signed', 'local');
+
+        $stage->update([
+            'user_signed_pdf_path' => $path,
+            'sign_rejection_reason' => null,
+        ]);
+
+        $stage->project->update([
+            'status' => ProjectStatus::WAITING_IT_HEAD_FSD_SIGN->value,
+        ]);
+
+        $stage->project->logs()->create([
+            'actor_label' => 'User Pemohon',
+            'action' => 'Upload Functional Document (Signed)',
+            'notes' => 'Menunggu verifikasi tanda tangan System Analyst & sign Head Dept IT.',
+        ]);
+
+        return back()->with('success', 'File Functional Document bertanda tangan berhasil diunggah.');
+    }
+
+    public function showUat(string $accessToken)
+    {
+        $uat = AcceptanceTest::with(['project', 'items'])
+            ->where('test_type', 'uat')
+            ->where('access_token', $accessToken)
+            ->firstOrFail();
+
+        return view('portal.uat', compact('uat'));
+    }
+
+    public function submitUat(Request $request, string $accessToken)
+    {
+        $uat = AcceptanceTest::with(['project', 'items'])
+            ->where('test_type', 'uat')
+            ->where('access_token', $accessToken)
+            ->firstOrFail();
+
+        $data = $request->validate([
+            'items' => ['required', 'array'],
+            'items.*.id' => ['required', 'integer'],
+            'items.*.status' => ['required', 'in:pass,fail'],
+            'items.*.bug_notes' => ['nullable', 'string'],
+            'uat_signed_pdf' => ['nullable', 'file', 'mimes:pdf', 'max:10240'],
+        ]);
+
+        $hasFail = false;
+
+        foreach ($data['items'] as $row) {
+            $item = $uat->items()->where('id', $row['id'])->first();
+            if (! $item) {
+                continue;
+            }
+            if ($row['status'] === 'fail') {
+                $hasFail = true;
+            }
+            $item->update([
+                'status' => $row['status'],
+                'tested_at' => now()->toDateString(),
+                'bug_notes' => $row['bug_notes'] ?? null,
+            ]);
+        }
+
+        $uat->syncDateRange();
+
+        if ($hasFail) {
+            $uat->update(['is_passed_all' => false]);
+            $uat->project->update(['status' => ProjectStatus::DEV_IN_PROGRESS->value]);
+            $uat->project->logs()->create([
+                'actor_label' => 'User (UAT)',
+                'action' => 'UAT Ditemukan Fail',
+                'notes' => 'Notifikasi dikirim ke System Analyst untuk perbaikan lanjutan oleh Tim Development.',
+            ]);
+
+            return back()->with('warning', 'Terdapat objective yang Fail. Notifikasi telah dikirim ke System Analyst dan Tim Development.');
+        }
+
+        $uat->update(['is_passed_all' => true]);
+
+        if ($request->hasFile('uat_signed_pdf')) {
+            $pdfPath = $request->file('uat_signed_pdf')->store('uat/signed', 'local');
+            $uat->update([
+                'signed_pdf_path' => $pdfPath,
+                'submitted_at' => now(),
+            ]);
+            $uat->project->logs()->create([
+                'actor_label' => 'User (UAT)',
+                'action' => 'Upload Dokumen UAT Full Sign',
+                'notes' => 'Seluruh objective Pass. Menunggu System Analyst melakukan Close Project.',
+            ]);
+        }
+
+        return back()->with('success', 'Seluruh objective UAT berstatus PASS. Silakan cetak PDF, tanda tangani, dan unggah file UAT.');
+    }
+}
+H. Routes Publik (routes/web.php)
+PHP
+<?php
+
+use App\Http\Controllers\PublicProjectPortalController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', [PublicProjectPortalController::class, 'createSubmission'])->name('portal.submit');
+Route::post('/pengajuan', [PublicProjectPortalController::class, 'storeSubmission'])->name('portal.submit.store');
+Route::get('/progress/{token}', [PublicProjectPortalController::class, 'trackProgress'])->name('portal.progress');
+
+Route::get('/fsd-sign/{signToken}', [PublicProjectPortalController::class, 'showFsdUpload'])->name('portal.fsd.upload');
+Route::post('/fsd-sign/{signToken}', [PublicProjectPortalController::class, 'submitFsdUpload'])->name('portal.fsd.upload.store');
+
+Route::get('/uat/{accessToken}', [PublicProjectPortalController::class, 'showUat'])->name('portal.uat');
+Route::post('/uat/{accessToken}', [PublicProjectPortalController::class, 'submitUat'])->name('portal.uat.store');
+I. Filament Resource untuk Tim IT (app/Filament/Resources/ProjectResource.php)
+Generate resource dasar terlebih dahulu di terminal:
+
+Bash
+php artisan make:filament-resource Project --generate
+Di dalam ProjectResource.php (pada bagian form dan table / Actions), siapkan aksi-aksi transisi sesuai alur:
+
+Reject Pengajuan: Mengisi rejection_reason, mengubah status menjadi REJECTED_PROPOSAL, dan mengirim email alasan reject ke pemohon + CC.
+
+Approve Pengajuan -> Kirim ke Head Dept IT: Mengubah status ke WAITING_IT_HEAD_PROPOSAL.
+
+Upload Sign Head Dept IT & Generate ID Project: Memanggil app(ProjectWorkflowService::class)->generateProjectCode($record) sehingga format menjadi YYMM-000-Nama Project.
+
+Jadwal & Objective FSD / Dev: Menggunakan Repeater untuk stage_objectives (title, description, is_completed, completed_at), lalu saat di-save memanggil recalculateStageMetrics($stage) serta mengirim link progress ke pemohon & CC.
+
+Kirim Link Sign FSD (30 Hari): Membuat sign_token jika belum ada, memanggil refreshThirtyDaySignDeadline($stage) (now()->addDays(30)), dan mengirim email berisi link upload balik PDF.
+
+IAT & UAT: Mengelola acceptance_tests (test_type = iat / uat), menampilkan header Project ID, Nama Project, Tanggal Testing From (min(tested_at)), dan Tanggal Testing To (max(tested_at)). Jika ada fail pada IAT, kembalikan ke DEV_IN_PROGRESS; jika semua pass, cetak PDF, upload file bertanda tangan, lalu generate access_token UAT untuk dikirim ke email user.
+
+Close Project: Mengubah status menjadi CLOSED dan mengisi closed_at = now() setelah file UAT bertanda tangan diunggah.
+
+5. Penjadwalan Otomatis & Push ke Git
+Tambahkan pengecekan harian untuk link 30 hari yang kadaluwarsa di routes/console.php:
+
+PHP
+<?php
+
+use App\Enums\ProjectStatus;
+use App\Models\ProjectStage;
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::call(function () {
+    ProjectStage::where('stage_type', 'fsd')
+        ->whereNotNull('sign_expires_at')
+        ->where('sign_expires_at', '<', now())
+        ->whereHas('project', fn ($q) => $q->whereIn('status', [
+            ProjectStatus::WAITING_USER_FSD_SIGN->value,
+            ProjectStatus::REJECTED_FSD_SIGN->value,
+        ]))
+        ->with('project')
+        ->get()
+        ->each(function (ProjectStage $stage) {
+            $stage->project->update([
+                'status' => ProjectStatus::CANCELLED_EXPIRED->value,
+                'closed_at' => now(),
+            ]);
+        });
+})->daily();
+Jalankan migrasi dan commit perubahan ke Git:
+
+Bash
+php artisan migrate
+git add .
+git commit -m "feat: add project tracking schema, workflow service, public portal, and filament setup"
+git push origin main
